@@ -34,8 +34,8 @@
     const screenZ=(t.depth-10.5)/2;
     box(groups.cupboards,0.1,3,screenZ,0.22,5.9,10.5,0x263645);box(groups.cupboards,0.34,3.2,screenZ+0.2,0.03,5.5,10.1,0xc3d1db);
     box(g,7.5,0.06,0.75,9,0.02,t.depth-1.5,0x8795a7);
-    for(const x of [8,13])for(const z of [1,4,7,10]){box(g,x,0.1,z,1.9,1,2.3,0x50687c);box(g,x+1.35,1.1,z,0.55,1.5,2.3,0x50687c);box(g,x+0.1,1.12,z+0.15,1.2,0.12,2,0x738a9c);}
-    tv(12.5,h.z+0.15,4.5);box(g,13.2,0.06,h.z+5,6.8,0.03,7,0xb9b5aa);
+    for(const x of (plan.finalPlan?[6,15]:[8,13]))for(const z of [1,4,7,10]){box(g,x,0.1,z,1.9,1,2.3,0x50687c);box(g,x+1.35,1.1,z,0.55,1.5,2.3,0x50687c);box(g,x+0.1,1.12,z+0.15,1.2,0.12,2,0x738a9c);}
+    tv(plan.finalPlan?15:12.5,h.z+0.15,4.5);box(g,13.2,0.06,h.z+5,6.8,0.03,7,0xb9b5aa);
     if(plan.id===6){
       box(g,14,0.1,h.z+8,3.5,1.3,2,0x84998e);box(g,14,1.1,h.z+9.5,3.5,1.2,0.5,0x84998e);
       const bay=r('glass-lounge');box(g,13.8,0.06,bay.z+2.2,5.2,0.025,4.7,0xbcae95);
@@ -45,8 +45,8 @@
     box(g,15.2,0.1,h.z+7,3.5,1.3,2,0x8f735b);box(g,15.1,1.4,h.z+6.9,3.7,0.12,2.2,0xd8c9af);
     box(g,0.3,3.16,k.z+4.25,1.6,0.07,2,0x637b83);box(g,0.48,3.24,k.z+4.45,1.2,0.06,1.6,0xbacbd0);
     box(g,0.3,3.16,k.z+1,1.6,0.07,1.8,0x303b43);for(const z of [k.z+1.25,k.z+2.1])box(g,0.65,3.24,z,0.8,0.03,0.6,0x778389);
-    box(g,p.x+0.35,2.7,p.z+0.18,2.3,0.15,0.5,0xdac6a0);
-    for(const q of plan.rooms.filter(r=>r.id.startsWith('toilet'))){box(g,q.x+0.3,0.1,q.z+0.15,1.2,1.3,1.8,0xf6f5ef);box(g,q.x+0.3,1.4,q.z+0.15,1.2,0.7,0.4,0xf6f5ef);box(g,q.x+2,1.8,q.z+0.1,1.3,0.35,1,0xf6f5ef);}
+    box(g,p.x+0.35,2.7,plan.finalPlan?p.z+p.depth-0.65:p.z+0.18,2.3,0.15,0.5,0xdac6a0);
+    for(const original of plan.rooms.filter(r=>r.id.startsWith('toilet'))){const q=plan.finalPlan&&original.id==='toilet2'?{...original,x:original.x+original.width-3.8}:original;box(g,q.x+0.3,0.1,q.z+0.15,1.2,1.3,1.8,0xf6f5ef);box(g,q.x+0.3,1.4,q.z+0.15,1.2,0.7,0.4,0xf6f5ef);box(g,q.x+2,1.8,q.z+0.1,1.3,0.35,1,0xf6f5ef);}
   }
   function windows(){for(const o of plan.openings.filter(o=>o.kind!=='door')){const w=plan.walls.find(w=>w.id===o.wallId),ax=w.axis==='x',x=w.x+(ax?o.offset:0),z=w.z+(ax?0:o.offset);const g=groups.vents;const pane=box(g,x-(ax?0:0.035),o.sill,z-(ax?0.035:0),ax?o.width:0.07,o.height,ax?0.07:o.width,0x76b8c5);pane.material=mat(0x76b8c5);for(const y of [o.sill,o.sill+o.height-0.08])box(g,x-(ax?0:0.12),y,z-(ax?0.12:0),ax?o.width:0.24,0.08,ax?0.24:o.width,0x355d6a);for(const u of [0,o.width/2,o.width-0.08])box(g,x+(ax?u:-0.12),o.sill,z+(ax?-0.12:u),ax?0.08:0.24,o.height,ax?0.24:0.08,0x355d6a);}}
   function rebuildWalls(){groups.walls.children.forEach(o=>o.geometry?.dispose());groups.walls.clear();const height=state.full?plan.height:2.4;for(const w of plan.walls)for(const part of wallParts(w,plan.openings,height)){box(groups.walls,w.x+(w.axis==='x'?part.start:-w.thickness/2),part.bottom,w.z+(w.axis==='z'?part.start:-w.thickness/2),w.axis==='x'?part.length:w.thickness,part.height,w.axis==='z'?part.length:w.thickness,0xf1eee5);}}
@@ -89,8 +89,10 @@
   }
   function selectRoom(id){selected=id;const r=plan.rooms.find(r=>r.id===id);$('room-name').textContent=r.name;$('room-dimensions').textContent=r.dimensionLabel;$('room-note').textContent=r.note;document.querySelectorAll('[data-room]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.room===id)));}
   function populate(){
-    $('source-image').src=plan.source;$('source-caption').textContent=plan.baseModel?'Model '+plan.baseModel+' source PDF · Model '+plan.id+' is a proposed variant, not a separate drawing':plan.title+' · source PDF · North right, East down';$('schedule-title').textContent=plan.title+(plan.id===6?' · revised hall and proposed glass bay':plan.id===7?' · Model 5 rooms and proposed glass balcony':' · printed room dimensions');$('room-list').replaceChildren();
+    $('source-image').src=plan.source;$('source-caption').textContent=plan.sourceLabel?plan.sourceLabel:plan.baseModel?'Model '+plan.baseModel+' source PDF · Model '+plan.id+' is a proposed variant, not a separate drawing':plan.title+' · source PDF · North right, East down';$('schedule-title').textContent=plan.title+(plan.id===6?' · revised hall and proposed glass bay':plan.id===7?' · Model 5 rooms and proposed glass balcony':' · printed room dimensions');$('room-list').replaceChildren();
     plan.rooms.forEach((r,i)=>{const b=document.createElement('button');b.type='button';b.dataset.room=r.id;const n=document.createElement('b'),name=document.createElement('span'),size=document.createElement('small');n.textContent=i+1;name.textContent=r.name;size.textContent=r.dimensionLabel;b.append(n,name,size);b.onclick=()=>selectRoom(r.id);$('room-list').append(b);});
+    $('ventilation-title').textContent=plan.finalPlan?'Both toilets have exterior vents':'Toilet 2 needs a duct';
+    $('ventilation-note').textContent=plan.finalPlan?'The final drawings mark V on both exterior toilet walls. Vent sizes, discharge and site clearance need verification.':'The earlier layout has an internal Toilet 2. Its mechanical duct route remains unconfirmed.';
     $('assumptions').replaceChildren();for(const note of plan.assumptions){const li=document.createElement('li');li.textContent=note;$('assumptions').append(li);}
     $('addition-list').replaceChildren();for(const a of plan.additions){const li=document.createElement('li');li.textContent=a.name;$('addition-list').append(li);}
   }
@@ -107,7 +109,7 @@
       if(!state.full)for(const l of labels){const p=l.point.clone().project(camera),x=(p.x+1)*800,y=(-p.y+1)*540;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x,y,15,0,Math.PI*2);ctx.fill();ctx.fillStyle='#254b60';ctx.textAlign='center';ctx.font='bold 17px Arial';ctx.fillText(l.n,x,y+6);}
       ctx.fillStyle='#f8fafb';ctx.fillRect(0,1080,1600,420);ctx.fillStyle='#203444';ctx.textAlign='left';ctx.font='bold 30px Arial';ctx.fillText(plan.title+' · '+(state.view==='top'?'Plan':'3D concept'),35,1128);ctx.font='18px Arial';ctx.fillText('11′ floor rise · Two 3′ stair flights · North balcony 4′6″ · West balcony 3′ · North → / East ↓ in plan view',35,1164);
       plan.rooms.forEach((r,i)=>{const x=35+(i%2)*780,y=1204+Math.floor(i/2)*38;ctx.font='bold 20px Arial';ctx.fillText((i+1)+'. '+r.name,x,y);ctx.font='20px Arial';ctx.fillText(r.dimensionLabel,x+260,y);});
-      ctx.font='18px Arial';ctx.fillStyle='#785c2b';ctx.fillText('AMBER: unresolved alignment. U-shaped stairs: two nominal 3′ flights, south turn, northward upper flight.',35,1388);ctx.fillText(plan.id===7?'MODEL 7: Model 5 rooms retained; front balcony glazed. Pillars and glazing provisional; roof omitted.':plan.id===6?'MODEL 6: revised hall + front-right glass bay. Pillar grid and glazing are provisional; roof omitted for viewing.':'Windows, cupboards, TV units and furniture are proposals. Wall heights, door offsets and circulation are assumed.',35,1420);ctx.fillText('Concept only. Structural support, stair headroom, railings and ventilation require local professional verification.',35,1452);return out.toDataURL('image/png');
+      ctx.font='18px Arial';ctx.fillStyle='#785c2b';ctx.fillText('AMBER: unresolved alignment. U-shaped stairs: two nominal 3′ flights, south turn, northward upper flight.',35,1388);ctx.fillText(plan.finalPlan?'Final PDF room sizes retained, including fractional inches. Doors, furniture and exterior stair/balcony details are provisional.':plan.id===7?'MODEL 7: Model 5 rooms retained; front balcony glazed. Pillars and glazing provisional; roof omitted.':plan.id===6?'MODEL 6: revised hall + front-right glass bay. Pillar grid and glazing are provisional; roof omitted for viewing.':'Windows, cupboards, TV units and furniture are proposals. Wall heights, door offsets and circulation are assumed.',35,1420);ctx.fillText('Concept only. Structural support, stair headroom, railings and ventilation require local professional verification.',35,1452);return out.toDataURL('image/png');
     }finally{renderer.setPixelRatio(oldRatio);renderer.setSize(oldSize.x,oldSize.y,false);camera.aspect=oldAspect;camera.updateProjectionMatrix();state.distance=oldDistance;render();}
   }
   window.floorPlanViewer={scene,camera,renderer,groups,state:{...state},plan,setModel,setView,selectRoom,captureImage,bounds};
@@ -124,5 +126,5 @@
   $('stage').onkeydown=e=>{if(e.target!==$('stage'))return;if(e.key==='ArrowLeft')state.theta-=0.12;else if(e.key==='ArrowRight')state.theta+=0.12;else if(e.key==='ArrowUp')state.phi=Math.max(0.04,state.phi-0.1);else if(e.key==='ArrowDown')state.phi=Math.min(1.4,state.phi+0.1);else return;e.preventDefault();state.autoFit=false;render();};
   renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();$('fallback').hidden=false;$('fallback-message').textContent='Graphics context lost. Reload the page.';});
   function resize(){const w=$('stage').clientWidth,h=$('stage').clientHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();if(state.autoFit)fitCamera();render();}
-  setModel(4);new ResizeObserver(resize).observe($('stage'));resize();window.floorPlanViewer.ready=true;
+  setModel(1);new ResizeObserver(resize).observe($('stage'));resize();window.floorPlanViewer.ready=true;
 })();
