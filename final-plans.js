@@ -12,7 +12,7 @@
     p.rooms=[];p.walls=[];p.openings=[];p.additions=[];p.clearances=[];p.unresolved=[];p.columns=[];
     const room=(id,name,x,z,width,depth,color,note)=>p.rooms.push({id,name,x,z,width,depth,color,note,dimensionLabel:label(width)+' × '+label(depth)});
     room('theatre','Home theatre',0,0,21.5,13,0xaab8c5,'Printed 21′6″ × 13′. South-wall screen retained by request; north-wall window and balcony door follow source markings. Central door opens to the toilet passage.');
-    room('toilet1','Toilet 1',0,13.5,7+7/12,4,0xa8c6c8,'South exterior ventilator marked V. Door opens eastward on the plan into the central passage, not the bedroom.');
+    room('toilet1','Toilet 1',0,13.5,7+7/12,4,0xa8c6c8,'Attached toilet: entry is from inside the bedroom through the shared wall. Passage-side wall is solid. South exterior ventilator marked V is retained.');
     room('toilet2','Toilet 2',14.625,13.5,6+10.5/12,4,0xa8c6c8,'North exterior ventilator marked V. This revised toilet touches the outside wall; no internal shaft is needed in this concept.');
     room('bedroom','Bedroom',0,bed,11,bedDepth,0xd1bca3,'Printed decimal-inch dimension retained. South window, proposed wardrobe and east-wall TV. Door opens to hall near the kitchen side.');
     room('hall','Hall',11.375,bed,10+1.5/12,hallDepth,0xd9d4c8,id===1?'Long hall with front entrance and north balcony access. Printed 20′8.4″ length retained.':'Shorter 16′5.4″ hall with entrance opening onto the labeled sit-out.');
@@ -34,7 +34,7 @@
     open('entry',id===1?'east':'hall-front','hall',id===1?13:1.625,3);
     open('theatre-entry','theatre-bottom','theatre',10.25,3);
     open('theatre-balcony','north','theatre',10,3);
-    open('toilet1-door','wc1-side','toilet1',1,2.25);open('toilet2-door','wc2-side','toilet2',1,2.25);
+    open('toilet1-door','wc1-bottom','toilet1',4.75,2.25);open('toilet2-door','wc2-side','toilet2',1,2.25);
     open('bed-door','bed-side','bedroom',9.25,2.75);
     open('lobby-door','pooja-side','kitchen',0.15,2.5);open('kitchen-door','kitchen-side','kitchen',0.15,2.5);
     open('pooja-door','pooja-top','pooja',0.5,2.25);
@@ -51,7 +51,7 @@
     add('hall-console','hall',14.8,bed+0.25,5,1.3,2.5,'Hall TV unit · west side, passage kept open');
     add('kitchen-base','kitchen',0.15,kz+0.15,2,7.7,3,'Kitchen cabinets · south wall');
     add('pooja-storage','pooja',px+0.15,depth-0.8,3.2,0.65,2.5,'Pooja storage · east wall, door kept clear');
-    p.clearances=[{id:'bed-door',x:8.5,z:bed+9,width:5.5,depth:3.3},{id:'wc1-door',x:5.6,z:14.25,width:4.7,depth:2.75},{id:'wc2-door',x:12,z:14.25,width:4.7,depth:2.75},{id:'theatre-entry',x:10,z:10,width:3.5,depth:10},{id:'hall-entry',x:12.75,z:(id===1?depth:hallEnd)-3,width:3.5,depth:4},{id:'kitchen-access',x:4.5,z:kz,width:9.5,depth:2.75},{id:'pooja-access',x:7.75,z:pz-2,width:2.75,depth:3}];
+    p.clearances=[{id:'bed-door',x:8.5,z:bed+9,width:5.5,depth:3.3},{id:'wc1-door',x:4.5,z:15.5,width:2.75,depth:4.9},{id:'wc2-door',x:12,z:14.25,width:4.7,depth:2.75},{id:'theatre-entry',x:10,z:10,width:3.5,depth:10},{id:'hall-entry',x:12.75,z:(id===1?depth:hallEnd)-3,width:3.5,depth:4},{id:'kitchen-access',x:4.5,z:kz,width:9.5,depth:2.75},{id:'pooja-access',x:7.75,z:pz-2,width:2.75,depth:3}];
     p.unresolved=[{x:8.083333333333334,z:13.5,width:6.041666666666666,depth:4.5,name:'Central passage · width reconstructed'}];
     if(kz>bed+bedDepth+0.5)p.unresolved.push({x:0,z:bed+bedDepth+0.5,width:11,depth:kz-bed-bedDepth-0.5,name:'Alignment strip · not separately dimensioned'});
     for(const b of p.balconies){if(b.id==='north')b.depth=depth+1.5;if(b.id==='front')b.z=depth+0.75;}
