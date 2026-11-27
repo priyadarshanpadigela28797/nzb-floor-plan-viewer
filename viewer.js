@@ -2,7 +2,7 @@
   'use strict';
   const $=id=>document.getElementById(id);
   let plan=PLANS[1],selected='theatre',labels=[],floors=[];
-  const state={model:1,floor:'upper',view:'perspective',theta:0.35,phi:0.65,distance:85,labels:true,cupboards:true,vents:true,furniture:true,full:false,autoFit:true};
+  const state={model:1,floor:'both',view:'perspective',theta:0.35,phi:0.65,distance:85,labels:true,cupboards:true,vents:true,furniture:true,full:false,autoFit:true};
   function showSource(show){$('source-panel').hidden=!show;$('source-view').setAttribute('aria-pressed',String(show));}
   $('source-view').onclick=()=>showSource($('source-panel').hidden);$('fallback-source').onclick=()=>showSource(true);
   let renderer;
@@ -83,6 +83,7 @@
     const g=groups.ground;g.position.y=GROUND.level;
     box(g,-0.75,-0.5,-0.75,23,0.5,GROUND.depth+1.5,0xcac5ba);
     for(const r of GROUND.rooms){box(g,r.x,0,r.z,r.width,0.045,r.depth,r.color);}
+    for(const c of GROUND.columns){const m=box(g,c.x,0,c.z,c.width,c.height,c.depth,0xd4c9b8);m.userData.parkingPillar=true;}
     for(const w of GROUND.walls)for(const p of wallParts(w,GROUND.openings,state.full?10.5:2.4))box(g,w.x+(w.axis==='x'?p.start:-w.thickness/2),p.bottom,w.z+(w.axis==='z'?p.start:-w.thickness/2),w.axis==='x'?p.length:w.thickness,p.height,w.axis==='z'?p.length:w.thickness,0xe9e5db);
     for(const o of GROUND.openings.filter(o=>o.kind!=='door')){const w=GROUND.walls.find(w=>w.id===o.wallId),a=w.axis==='x';box(g,w.x+(a?o.offset:-0.07),o.sill,w.z+(a?-0.07:o.offset),a?o.width:0.14,o.height,a?0.14:o.width,0x76b8c5);}
     for(const id of ['bedroom1','bedroom2']){const r=GROUND.rooms.find(r=>r.id===id);box(g,r.x+3,0.1,r.z+2,4.5,0.8,6.25,0x96795f);box(g,r.x+3,0.9,r.z+2,4.5,0.6,6.25,0xf1eee6);box(g,r.x+3,0.1,r.z+1.8,4.5,2.4,0.2,0xa68a71);box(g,r.x+3.1,1.51,r.z+4.3,4.3,0.05,3.8,0x789bac);box(g,r.x+0.2,0.1,r.z+0.2,2,7,3.5,0xb38a62);}
@@ -96,6 +97,7 @@
     for(const [i,r] of plan.rooms.entries()){const m=box(groups.base,r.x,0,r.z,r.width,0.04,r.depth,r.color);m.userData.roomId=r.id;floors.push(m);const step=r.id==='bedroom'?0.75:2;for(let x=r.x+step;x<r.x+r.width;x+=step)line(groups.base,[[x,0.045,r.z],[x,0.045,r.z+r.depth]],0xa9aea8);if(r.id!=='bedroom')for(let z=r.z+2;z<r.z+r.depth;z+=2)line(groups.base,[[r.x,0.045,z],[r.x+r.width,0.045,z]],0xb3b6af);
       const el=document.createElement('div');el.className='room-label';el.textContent=i+1;$('labels').append(el);labels.push({el,room:r,n:i+1,point:new THREE.Vector3(r.x+r.width/2,0.4,r.z+r.depth/2)});
     }
+    for(const s of plan.privateSpaces||[])box(groups.base,s.x,0.05,s.z,s.width,0.025,s.depth,0xd1bca3);
     for(const u of plan.unresolved.filter(u=>u.depth>0)){box(groups.base,u.x,0.05,u.z,u.width,0.025,u.depth,0xd9b679);for(let z=u.z+0.3;z<u.z+u.depth;z+=0.7)line(groups.base,[[u.x,0.08,z],[u.x+u.width,0.08,z]],0xa78951);}
     for(const a of plan.additions)cabinet(a);furnishings();windows();exterior();glassEnclosure();rebuildWalls();buildGround();
     for(const o of plan.openings.filter(o=>o.kind==='door')){const w=plan.walls.find(w=>w.id===o.wallId),ax=w.axis==='x',x=w.x+(ax?o.offset:0),z=w.z+(ax?0:o.offset),points=[];for(let i=0;i<=20;i++){const a=i/20*Math.PI/2;points.push(ax?[x+o.width*Math.cos(a),0.09,z-o.width*Math.sin(a)]:[x-o.width*Math.sin(a),0.09,z+o.width*Math.cos(a)]);}line(groups.symbols,points,0x97795d);}
@@ -113,8 +115,8 @@
   function bounds(){return {min:[-2,-11.25,-5],max:[31,plan.height,plan.depth+10]};}
   function fitCamera(){let lo=10,hi=300;const b=bounds();for(let i=0;i<24;i++){state.distance=(lo+hi)/2;positionCamera();let fit=true;for(const x of [b.min[0],b.max[0]])for(const y of [b.min[1],b.max[1]])for(const z of [b.min[2],b.max[2]]){const p=new THREE.Vector3(x,y,z).project(camera);if(Math.abs(p.x)>0.88||Math.abs(p.y)>0.84||p.z>1)fit=false;}if(fit)hi=state.distance;else lo=state.distance;}state.distance=hi;}
   function render(){positionCamera();const upper=state.floor!=='ground';for(const name of ['base','walls','glass'])groups[name].visible=upper;groups.ground.visible=state.floor!=='upper';groups.cupboards.visible=upper&&state.cupboards;groups.vents.visible=upper&&state.vents;groups.furniture.visible=upper&&state.furniture;renderer.render(scene,camera);const w=$('stage').clientWidth,h=$('stage').clientHeight;for(const l of labels){const p=l.point.clone().project(camera);l.el.hidden=state.floor==='ground'||!state.labels||state.full||p.z>1;l.el.style.left=(p.x+1)*w/2+'px';l.el.style.top=(-p.y+1)*h/2+'px';}$('view-caption').querySelector('strong').textContent=plan.title+' · '+state.floor+' · '+(state.full?'Full walls':state.view==='top'?'Plan view':state.view==='stairs'?'Stairs & balconies':'Furnished cutaway');window.floorPlanViewer.state={...state};}
-  function setView(mode){showSource(false);state.view=mode;state.theta=mode==='top'?0:mode==='stairs'?0.85:0.35;state.phi=mode==='top'?0.001:mode==='stairs'?1.05:0.65;state.autoFit=true;target.set(12,state.floor==='ground'?-8:state.floor==='both'?-3:mode==='stairs'?-3:0,plan.depth/2+2);if(mode==='top'){state.full=false;$('full-walls').checked=false;rebuildWalls();}fitCamera();render();}
-  function setModel(id){plan=PLANS[id];const errors=validatePlan(plan);if(errors.length)throw Error(errors.join('\n'));state.model=Number(id);$('model-select').value=String(id);window.floorPlanViewer.plan=plan;populate();build();selectRoom(state.floor==='ground'?'bedroom1':'theatre');setView('perspective');}
+  function setView(mode){showSource(false);state.view=mode;state.theta=mode==='top'?0:mode==='stairs'?0.85:0.35;state.phi=mode==='top'?0.001:mode==='stairs'?1.05:state.floor==='both'?1.02:0.65;state.autoFit=true;target.set(12,state.floor==='ground'?-8:state.floor==='both'?-3:mode==='stairs'?-3:0,plan.depth/2+2);if(mode==='top'){state.full=false;$('full-walls').checked=false;rebuildWalls();}fitCamera();render();}
+  function setModel(id){plan=PLANS[id];const errors=validatePlan(plan);if(errors.length)throw Error(errors.join('\n'));state.model=Number(id);state.floor='both';$('floor-select').value='both';$('model-select').value=String(id);window.floorPlanViewer.plan=plan;populate();build();selectRoom(state.floor==='ground'?'bedroom1':'theatre');setView('perspective');}
   function captureImage(){
     const oldSize=renderer.getSize(new THREE.Vector2()),oldAspect=camera.aspect,oldDistance=state.distance,oldRatio=renderer.getPixelRatio();
     const out=document.createElement('canvas');out.width=1600;out.height=1500;const ctx=out.getContext('2d');
