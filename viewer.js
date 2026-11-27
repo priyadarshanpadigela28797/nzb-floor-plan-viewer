@@ -2,7 +2,7 @@
   'use strict';
   const $=id=>document.getElementById(id);
   let plan=PLANS[1],selected='theatre',labels=[],floors=[];
-  const state={model:1,view:'perspective',theta:0.35,phi:0.65,distance:85,labels:true,cupboards:true,vents:true,furniture:true,full:false,autoFit:true};
+  const state={model:1,floor:'upper',view:'perspective',theta:0.35,phi:0.65,distance:85,labels:true,cupboards:true,vents:true,furniture:true,full:false,autoFit:true};
   function showSource(show){$('source-panel').hidden=!show;$('source-view').setAttribute('aria-pressed',String(show));}
   $('source-view').onclick=()=>showSource($('source-panel').hidden);$('fallback-source').onclick=()=>showSource(true);
   let renderer;
@@ -14,7 +14,7 @@
   scene.add(new THREE.HemisphereLight(0xffffff,0x899aa5,2));
   const sun=new THREE.DirectionalLight(0xfff2d8,3);sun.position.set(-20,60,30);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-50,right:50,top:60,bottom:-50,near:1,far:150});sun.shadow.normalBias=0.035;scene.add(sun,sun.target);
   const fill=new THREE.DirectionalLight(0xc9dfff,1.3);fill.position.set(45,25,-20);scene.add(fill);
-  const groups={};for(const name of ['base','walls','cupboards','vents','furniture','stairs','rails','symbols','glass']){groups[name]=new THREE.Group();scene.add(groups[name]);}
+  const groups={};for(const name of ['base','walls','cupboards','vents','furniture','stairs','rails','symbols','glass','ground']){groups[name]=new THREE.Group();scene.add(groups[name]);}
   const materials=new Map();
   const glazingMaterial=new THREE.MeshPhysicalMaterial({color:0xb8dee3,transparent:true,opacity:0.22,roughness:0.12,metalness:0,side:THREE.DoubleSide,depthWrite:false});
   function mat(color){if(!materials.has(color))materials.set(color,new THREE.MeshStandardMaterial({color,roughness:0.75}));return materials.get(color);}
@@ -79,45 +79,59 @@
     box(groups.base,-2,-11.25,d-0.5,30,0.25,10,0xd4dbdd);
     sprite('N →',29,0,d/2,3);sprite('W · 3′ BALCONY',10,0,-4.8,9);sprite('3′ + 3′ RETURN STAIR',5,-5,d+8.8,11);
   }
+  function buildGround(){
+    const g=groups.ground;g.position.y=GROUND.level;
+    box(g,-0.75,-0.5,-0.75,23,0.5,GROUND.depth+1.5,0xcac5ba);
+    for(const r of GROUND.rooms){box(g,r.x,0,r.z,r.width,0.045,r.depth,r.color);}
+    for(const w of GROUND.walls)for(const p of wallParts(w,GROUND.openings,state.full?10.5:2.4))box(g,w.x+(w.axis==='x'?p.start:-w.thickness/2),p.bottom,w.z+(w.axis==='z'?p.start:-w.thickness/2),w.axis==='x'?p.length:w.thickness,p.height,w.axis==='z'?p.length:w.thickness,0xe9e5db);
+    for(const o of GROUND.openings.filter(o=>o.kind!=='door')){const w=GROUND.walls.find(w=>w.id===o.wallId),a=w.axis==='x';box(g,w.x+(a?o.offset:-0.07),o.sill,w.z+(a?-0.07:o.offset),a?o.width:0.14,o.height,a?0.14:o.width,0x76b8c5);}
+    for(const id of ['bedroom1','bedroom2']){const r=GROUND.rooms.find(r=>r.id===id);box(g,r.x+3,0.1,r.z+2,4.5,0.8,6.25,0x96795f);box(g,r.x+3,0.9,r.z+2,4.5,0.6,6.25,0xf1eee6);box(g,r.x+3,0.1,r.z+1.8,4.5,2.4,0.2,0xa68a71);box(g,r.x+3.1,1.51,r.z+4.3,4.3,0.05,3.8,0x789bac);box(g,r.x+0.2,0.1,r.z+0.2,2,7,3.5,0xb38a62);}
+    box(g,1,0.1,24,6,1.3,2,0x84998e);box(g,1,1.1,25.5,6,1.3,0.5,0x84998e);box(g,4,0.1,21,3,1.3,2,0xa78865);
+    box(g,15,0.1,18,4,2,1.2,0xa77b54);box(g,15,3,17.8,4,2.3,0.12,0x283b49);
+    box(g,0.2,0.1,31,2,3,6,0xb38a62);box(g,8,0.1,37.7,2.5,2.5,0.6,0xd3bd91);
+    for(const r of GROUND.rooms.filter(r=>r.id.startsWith('toilet'))){box(g,r.x+0.3,0.1,r.z+0.4,1.2,1.4,1.8,0xf6f5ef);}
+  }
+  function displayRooms(){return state.floor==='ground'?GROUND.rooms:plan.rooms;}
   function build(){clearScene();box(groups.base,-0.75,-0.5,-0.75,23,0.5,plan.depth+1.5,0xd4cec0);
     for(const [i,r] of plan.rooms.entries()){const m=box(groups.base,r.x,0,r.z,r.width,0.04,r.depth,r.color);m.userData.roomId=r.id;floors.push(m);const step=r.id==='bedroom'?0.75:2;for(let x=r.x+step;x<r.x+r.width;x+=step)line(groups.base,[[x,0.045,r.z],[x,0.045,r.z+r.depth]],0xa9aea8);if(r.id!=='bedroom')for(let z=r.z+2;z<r.z+r.depth;z+=2)line(groups.base,[[r.x,0.045,z],[r.x+r.width,0.045,z]],0xb3b6af);
       const el=document.createElement('div');el.className='room-label';el.textContent=i+1;$('labels').append(el);labels.push({el,room:r,n:i+1,point:new THREE.Vector3(r.x+r.width/2,0.4,r.z+r.depth/2)});
     }
     for(const u of plan.unresolved.filter(u=>u.depth>0)){box(groups.base,u.x,0.05,u.z,u.width,0.025,u.depth,0xd9b679);for(let z=u.z+0.3;z<u.z+u.depth;z+=0.7)line(groups.base,[[u.x,0.08,z],[u.x+u.width,0.08,z]],0xa78951);}
-    for(const a of plan.additions)cabinet(a);furnishings();windows();exterior();glassEnclosure();rebuildWalls();
+    for(const a of plan.additions)cabinet(a);furnishings();windows();exterior();glassEnclosure();rebuildWalls();buildGround();
     for(const o of plan.openings.filter(o=>o.kind==='door')){const w=plan.walls.find(w=>w.id===o.wallId),ax=w.axis==='x',x=w.x+(ax?o.offset:0),z=w.z+(ax?0:o.offset),points=[];for(let i=0;i<=20;i++){const a=i/20*Math.PI/2;points.push(ax?[x+o.width*Math.cos(a),0.09,z-o.width*Math.sin(a)]:[x-o.width*Math.sin(a),0.09,z+o.width*Math.cos(a)]);}line(groups.symbols,points,0x97795d);}
   }
-  function selectRoom(id){selected=id;const r=plan.rooms.find(r=>r.id===id);$('room-name').textContent=r.name;$('room-dimensions').textContent=r.dimensionLabel;$('room-note').textContent=r.note;document.querySelectorAll('[data-room]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.room===id)));}
+  function selectRoom(id){selected=id;const r=displayRooms().find(r=>r.id===id);if(!r)return;$('room-name').textContent=r.name;$('room-dimensions').textContent=r.dimensionLabel;$('room-note').textContent=r.note||'Ground-floor room from the supplied image. Walls, openings and furnishings are a provisional reconstruction.';document.querySelectorAll('[data-room]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.room===id)));}
   function populate(){
     $('source-image').src=plan.source;$('source-caption').textContent=plan.sourceLabel?plan.sourceLabel:plan.baseModel?'Model '+plan.baseModel+' source PDF · Model '+plan.id+' is a proposed variant, not a separate drawing':plan.title+' · source PDF · North right, East down';$('schedule-title').textContent=plan.title+(plan.id===11?' · revised hall and proposed glass bay':plan.id===12?' · existing sit-out with proposed glazing':' · printed room dimensions');$('room-list').replaceChildren();
-    plan.rooms.forEach((r,i)=>{const b=document.createElement('button');b.type='button';b.dataset.room=r.id;const n=document.createElement('b'),name=document.createElement('span'),size=document.createElement('small');n.textContent=i+1;name.textContent=r.name;size.textContent=r.dimensionLabel;b.append(n,name,size);b.onclick=()=>selectRoom(r.id);$('room-list').append(b);});
+    displayRooms().forEach((r,i)=>{const b=document.createElement('button');b.type='button';b.dataset.room=r.id;const n=document.createElement('b'),name=document.createElement('span'),size=document.createElement('small');n.textContent=i+1;name.textContent=r.name;size.textContent=r.dimensionLabel;b.append(n,name,size);b.onclick=()=>selectRoom(r.id);$('room-list').append(b);});
     $('ventilation-title').textContent=plan.finalPlan?'Both toilets have exterior vents':'Toilet 2 needs a duct';
     $('ventilation-note').textContent=plan.finalPlan?'The final drawings mark V on both exterior toilet walls. Vent sizes, discharge and site clearance need verification.':'The earlier layout has an internal Toilet 2. Its mechanical duct route remains unconfirmed.';
-    $('assumptions').replaceChildren();for(const note of plan.assumptions){const li=document.createElement('li');li.textContent=note;$('assumptions').append(li);}
+    $('assumptions').replaceChildren();for(const note of (state.floor==='upper'?plan.assumptions:[...GROUND.assumptions,...plan.assumptions])){const li=document.createElement('li');li.textContent=note;$('assumptions').append(li);}
     $('addition-list').replaceChildren();for(const a of plan.additions){const li=document.createElement('li');li.textContent=a.name;$('addition-list').append(li);}
   }
   function positionCamera(){camera.position.set(target.x+state.distance*Math.sin(state.phi)*Math.sin(state.theta),target.y+state.distance*Math.cos(state.phi),target.z+state.distance*Math.sin(state.phi)*Math.cos(state.theta));camera.lookAt(target);camera.updateMatrixWorld();}
   function bounds(){return {min:[-2,-11.25,-5],max:[31,plan.height,plan.depth+10]};}
   function fitCamera(){let lo=10,hi=300;const b=bounds();for(let i=0;i<24;i++){state.distance=(lo+hi)/2;positionCamera();let fit=true;for(const x of [b.min[0],b.max[0]])for(const y of [b.min[1],b.max[1]])for(const z of [b.min[2],b.max[2]]){const p=new THREE.Vector3(x,y,z).project(camera);if(Math.abs(p.x)>0.88||Math.abs(p.y)>0.84||p.z>1)fit=false;}if(fit)hi=state.distance;else lo=state.distance;}state.distance=hi;}
-  function render(){positionCamera();groups.cupboards.visible=state.cupboards;groups.vents.visible=state.vents;groups.furniture.visible=state.furniture;renderer.render(scene,camera);const w=$('stage').clientWidth,h=$('stage').clientHeight;for(const l of labels){const p=l.point.clone().project(camera);l.el.hidden=!state.labels||state.full||p.z>1;l.el.style.left=(p.x+1)*w/2+'px';l.el.style.top=(-p.y+1)*h/2+'px';}$('view-caption').querySelector('strong').textContent=plan.title+' · '+(state.full?'Full walls':state.view==='top'?'Plan view':state.view==='stairs'?'Stairs & balconies':'Furnished cutaway');window.floorPlanViewer.state={...state};}
-  function setView(mode){showSource(false);state.view=mode;state.theta=mode==='top'?0:mode==='stairs'?0.85:0.35;state.phi=mode==='top'?0.001:mode==='stairs'?1.05:0.65;state.autoFit=true;target.set(12,mode==='stairs'?-3:0,plan.depth/2+2);if(mode==='top'){state.full=false;$('full-walls').checked=false;rebuildWalls();}fitCamera();render();}
-  function setModel(id){plan=PLANS[id];const errors=validatePlan(plan);if(errors.length)throw Error(errors.join('\n'));state.model=Number(id);$('model-select').value=String(id);window.floorPlanViewer.plan=plan;populate();build();selectRoom('theatre');setView('perspective');}
+  function render(){positionCamera();const upper=state.floor!=='ground';for(const name of ['base','walls','glass'])groups[name].visible=upper;groups.ground.visible=state.floor!=='upper';groups.cupboards.visible=upper&&state.cupboards;groups.vents.visible=upper&&state.vents;groups.furniture.visible=upper&&state.furniture;renderer.render(scene,camera);const w=$('stage').clientWidth,h=$('stage').clientHeight;for(const l of labels){const p=l.point.clone().project(camera);l.el.hidden=state.floor==='ground'||!state.labels||state.full||p.z>1;l.el.style.left=(p.x+1)*w/2+'px';l.el.style.top=(-p.y+1)*h/2+'px';}$('view-caption').querySelector('strong').textContent=plan.title+' · '+state.floor+' · '+(state.full?'Full walls':state.view==='top'?'Plan view':state.view==='stairs'?'Stairs & balconies':'Furnished cutaway');window.floorPlanViewer.state={...state};}
+  function setView(mode){showSource(false);state.view=mode;state.theta=mode==='top'?0:mode==='stairs'?0.85:0.35;state.phi=mode==='top'?0.001:mode==='stairs'?1.05:0.65;state.autoFit=true;target.set(12,state.floor==='ground'?-8:state.floor==='both'?-3:mode==='stairs'?-3:0,plan.depth/2+2);if(mode==='top'){state.full=false;$('full-walls').checked=false;rebuildWalls();}fitCamera();render();}
+  function setModel(id){plan=PLANS[id];const errors=validatePlan(plan);if(errors.length)throw Error(errors.join('\n'));state.model=Number(id);$('model-select').value=String(id);window.floorPlanViewer.plan=plan;populate();build();selectRoom(state.floor==='ground'?'bedroom1':'theatre');setView('perspective');}
   function captureImage(){
     const oldSize=renderer.getSize(new THREE.Vector2()),oldAspect=camera.aspect,oldDistance=state.distance,oldRatio=renderer.getPixelRatio();
     const out=document.createElement('canvas');out.width=1600;out.height=1500;const ctx=out.getContext('2d');
     try{renderer.setPixelRatio(1);renderer.setSize(1600,1080,false);camera.aspect=1600/1080;camera.updateProjectionMatrix();fitCamera();positionCamera();renderer.render(scene,camera);ctx.drawImage(renderer.domElement,0,0);
-      if(!state.full)for(const l of labels){const p=l.point.clone().project(camera),x=(p.x+1)*800,y=(-p.y+1)*540;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x,y,15,0,Math.PI*2);ctx.fill();ctx.fillStyle='#254b60';ctx.textAlign='center';ctx.font='bold 17px Arial';ctx.fillText(l.n,x,y+6);}
-      ctx.fillStyle='#f8fafb';ctx.fillRect(0,1080,1600,420);ctx.fillStyle='#203444';ctx.textAlign='left';ctx.font='bold 30px Arial';ctx.fillText(plan.title+' · '+(state.view==='top'?'Plan':'3D concept'),35,1128);ctx.font='18px Arial';ctx.fillText('11′ floor rise · Two 3′ stair flights · North balcony 4′6″ · West balcony 3′ · North → / East ↓ in plan view',35,1164);
-      plan.rooms.forEach((r,i)=>{const x=35+(i%2)*780,y=1204+Math.floor(i/2)*38;ctx.font='bold 20px Arial';ctx.fillText((i+1)+'. '+r.name,x,y);ctx.font='20px Arial';ctx.fillText(r.dimensionLabel,x+260,y);});
+      if(!state.full&&state.floor!=='ground')for(const l of labels){const p=l.point.clone().project(camera),x=(p.x+1)*800,y=(-p.y+1)*540;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x,y,15,0,Math.PI*2);ctx.fill();ctx.fillStyle='#254b60';ctx.textAlign='center';ctx.font='bold 17px Arial';ctx.fillText(l.n,x,y+6);}
+      ctx.fillStyle='#f8fafb';ctx.fillRect(0,1080,1600,420);ctx.fillStyle='#203444';ctx.textAlign='left';ctx.font='bold 30px Arial';ctx.fillText(plan.title+' · '+state.floor+' · '+(state.view==='top'?'Plan':'3D concept'),35,1128);ctx.font='18px Arial';ctx.fillText('11′ floor rise · Two 3′ stair flights · North balcony 4′6″ · West balcony 3′ · North → / East ↓ in plan view',35,1164);
+      displayRooms().forEach((r,i)=>{const x=35+(i%2)*780,y=1204+Math.floor(i/2)*38;ctx.font='bold 20px Arial';ctx.fillText((i+1)+'. '+r.name,x,y);ctx.font='20px Arial';ctx.fillText(r.dimensionLabel,x+260,y);});
       ctx.font='18px Arial';ctx.fillStyle='#785c2b';ctx.fillText('AMBER: unresolved alignment. U-shaped stairs: two nominal 3′ flights, south turn, northward upper flight.',35,1388);ctx.fillText(plan.id===11?'PLAN 1 GLASS: hall shortened; front-right bay enclosed. Revised dimensions and glass details are proposals.':plan.id===12?'PLAN 2 GLASS: existing sit-out enclosed; original hall and entrance retained. Glass and roof details are provisional.':'Final PDF room sizes retained. Drawing opening locations preserved; exact sizes, furniture and stair details are provisional.',35,1420);ctx.fillText('Concept only. Structural support, stair headroom, railings and ventilation require local professional verification.',35,1452);return out.toDataURL('image/png');
     }finally{renderer.setPixelRatio(oldRatio);renderer.setSize(oldSize.x,oldSize.y,false);camera.aspect=oldAspect;camera.updateProjectionMatrix();state.distance=oldDistance;render();}
   }
   window.floorPlanViewer={scene,camera,renderer,groups,state:{...state},plan,setModel,setView,selectRoom,captureImage,bounds};
+  $('floor-select').onchange=e=>{state.floor=e.target.value;populate();selectRoom(state.floor==='ground'?'bedroom1':'theatre');setView('perspective');if(state.floor==='ground')$('schedule-title').textContent='Ground floor · common to all upper-floor options';};
   $('model-select').onchange=e=>setModel(e.target.value);$('reset-view').onclick=()=>{state.full=false;$('full-walls').checked=false;rebuildWalls();setView('perspective');};$('top-view').onclick=()=>setView('top');$('stair-view').onclick=()=>setView('stairs');
   $('save-render').onclick=()=>{const a=document.createElement('a');a.download='nzb-model'+state.model+'-'+state.view+'.png';a.href=captureImage();a.click();};
   function zoom(factor){state.autoFit=false;state.distance=Math.max(15,Math.min(300,state.distance*factor));render();}
   $('zoom-in').onclick=()=>zoom(0.85);$('zoom-out').onclick=()=>zoom(1.15);
-  for(const [id,key] of [['show-labels','labels'],['show-cupboards','cupboards'],['show-vents','vents'],['show-furniture','furniture'],['full-walls','full']])$(id).onchange=e=>{state[key]=e.target.checked;if(key==='full'){rebuildWalls();if(state.view==='top'&&state.full)setView('perspective');}render();};
+  for(const [id,key] of [['show-labels','labels'],['show-cupboards','cupboards'],['show-vents','vents'],['show-furniture','furniture'],['full-walls','full']])$(id).onchange=e=>{state[key]=e.target.checked;if(key==='full'){rebuildWalls();groups.ground.traverse(o=>o.geometry?.dispose());groups.ground.clear();buildGround();if(state.view==='top'&&state.full)setView('perspective');}render();};
   const canvas=renderer.domElement,pointers=new Map();let dragged=false,start=null,pinch=0;
   canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});start={x:e.clientX,y:e.clientY};dragged=false;};
   canvas.onpointermove=e=>{const prev=pointers.get(e.pointerId);if(!prev)return;const dx=e.clientX-prev.x,dy=e.clientY-prev.y;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(Math.hypot(e.clientX-start.x,e.clientY-start.y)>4)dragged=true;if(pointers.size===2){const [a,b]=[...pointers.values()],d=Math.hypot(a.x-b.x,a.y-b.y);if(pinch&&d)zoom(pinch/d);pinch=d;dragged=true;return;}state.autoFit=false;state.theta-=dx*0.006;state.phi=Math.max(0.04,Math.min(1.4,state.phi+dy*0.006));render();};
