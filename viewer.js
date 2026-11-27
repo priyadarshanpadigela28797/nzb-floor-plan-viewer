@@ -1,8 +1,8 @@
 (function(){
   'use strict';
   const $=id=>document.getElementById(id);
-  let plan=PLANS[4],selected='theatre',labels=[],floors=[];
-  const state={model:4,view:'perspective',theta:0.35,phi:0.65,distance:85,labels:true,cupboards:true,vents:true,furniture:true,full:false,autoFit:true};
+  let plan=PLANS[1],selected='theatre',labels=[],floors=[];
+  const state={model:1,view:'perspective',theta:0.35,phi:0.65,distance:85,labels:true,cupboards:true,vents:true,furniture:true,full:false,autoFit:true};
   function showSource(show){$('source-panel').hidden=!show;$('source-view').setAttribute('aria-pressed',String(show));}
   $('source-view').onclick=()=>showSource($('source-panel').hidden);$('fallback-source').onclick=()=>showSource(true);
   let renderer;
@@ -36,10 +36,10 @@
     box(g,7.5,0.06,0.75,9,0.02,t.depth-1.5,0x8795a7);
     for(const x of (plan.finalPlan?[6,15]:[8,13]))for(const z of [1,4,7,10]){box(g,x,0.1,z,1.9,1,2.3,0x50687c);box(g,x+1.35,1.1,z,0.55,1.5,2.3,0x50687c);box(g,x+0.1,1.12,z+0.15,1.2,0.12,2,0x738a9c);}
     tv(plan.finalPlan?15:12.5,h.z+0.15,4.5);box(g,13.2,0.06,h.z+5,6.8,0.03,7,0xb9b5aa);
-    if(plan.id===6){
-      box(g,14,0.1,h.z+8,3.5,1.3,2,0x84998e);box(g,14,1.1,h.z+9.5,3.5,1.2,0.5,0x84998e);
+    if(plan.id===11){
+      box(g,17.5,0.1,h.z+7.5,3.5,1.3,2,0x84998e);box(g,17.5,1.1,h.z+9,3.5,1.2,0.5,0x84998e);
       const bay=r('glass-lounge');box(g,13.8,0.06,bay.z+2.2,5.2,0.025,4.7,0xbcae95);
-      box(g,11.8,0.1,bay.z+1.5,2,1.3,4.5,0xd7c3a2);box(g,11.8,1.1,bay.z+1.5,0.4,1.4,4.5,0xc0a780);
+      box(g,16.75,0.1,bay.z+5.75,4.25,1.3,1.7,0xd7c3a2);box(g,16.75,1.1,bay.z+7.05,4.25,1.4,0.4,0xc0a780);
       box(g,15,0.1,bay.z+3.1,2.4,1.2,2,0x916f51);box(g,14.9,1.3,bay.z+3,2.6,0.1,2.2,0xd5b98c);
     }else{box(g,14,0.1,h.z+10,6,1.3,2,0x84998e);box(g,14,1.1,h.z+11.5,6,1.2,0.5,0x84998e);for(const x of [14.2,16.2,18.2])box(g,x,1.4,h.z+10.1,1.6,0.14,1.4,0xb7c5b9);}
     box(g,15.2,0.1,h.z+7,3.5,1.3,2,0x8f735b);box(g,15.1,1.4,h.z+6.9,3.7,0.12,2.2,0xd8c9af);
@@ -89,7 +89,7 @@
   }
   function selectRoom(id){selected=id;const r=plan.rooms.find(r=>r.id===id);$('room-name').textContent=r.name;$('room-dimensions').textContent=r.dimensionLabel;$('room-note').textContent=r.note;document.querySelectorAll('[data-room]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.room===id)));}
   function populate(){
-    $('source-image').src=plan.source;$('source-caption').textContent=plan.sourceLabel?plan.sourceLabel:plan.baseModel?'Model '+plan.baseModel+' source PDF · Model '+plan.id+' is a proposed variant, not a separate drawing':plan.title+' · source PDF · North right, East down';$('schedule-title').textContent=plan.title+(plan.id===6?' · revised hall and proposed glass bay':plan.id===7?' · Model 5 rooms and proposed glass balcony':' · printed room dimensions');$('room-list').replaceChildren();
+    $('source-image').src=plan.source;$('source-caption').textContent=plan.sourceLabel?plan.sourceLabel:plan.baseModel?'Model '+plan.baseModel+' source PDF · Model '+plan.id+' is a proposed variant, not a separate drawing':plan.title+' · source PDF · North right, East down';$('schedule-title').textContent=plan.title+(plan.id===11?' · revised hall and proposed glass bay':plan.id===12?' · existing sit-out with proposed glazing':' · printed room dimensions');$('room-list').replaceChildren();
     plan.rooms.forEach((r,i)=>{const b=document.createElement('button');b.type='button';b.dataset.room=r.id;const n=document.createElement('b'),name=document.createElement('span'),size=document.createElement('small');n.textContent=i+1;name.textContent=r.name;size.textContent=r.dimensionLabel;b.append(n,name,size);b.onclick=()=>selectRoom(r.id);$('room-list').append(b);});
     $('ventilation-title').textContent=plan.finalPlan?'Both toilets have exterior vents':'Toilet 2 needs a duct';
     $('ventilation-note').textContent=plan.finalPlan?'The final drawings mark V on both exterior toilet walls. Vent sizes, discharge and site clearance need verification.':'The earlier layout has an internal Toilet 2. Its mechanical duct route remains unconfirmed.';
@@ -109,7 +109,7 @@
       if(!state.full)for(const l of labels){const p=l.point.clone().project(camera),x=(p.x+1)*800,y=(-p.y+1)*540;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x,y,15,0,Math.PI*2);ctx.fill();ctx.fillStyle='#254b60';ctx.textAlign='center';ctx.font='bold 17px Arial';ctx.fillText(l.n,x,y+6);}
       ctx.fillStyle='#f8fafb';ctx.fillRect(0,1080,1600,420);ctx.fillStyle='#203444';ctx.textAlign='left';ctx.font='bold 30px Arial';ctx.fillText(plan.title+' · '+(state.view==='top'?'Plan':'3D concept'),35,1128);ctx.font='18px Arial';ctx.fillText('11′ floor rise · Two 3′ stair flights · North balcony 4′6″ · West balcony 3′ · North → / East ↓ in plan view',35,1164);
       plan.rooms.forEach((r,i)=>{const x=35+(i%2)*780,y=1204+Math.floor(i/2)*38;ctx.font='bold 20px Arial';ctx.fillText((i+1)+'. '+r.name,x,y);ctx.font='20px Arial';ctx.fillText(r.dimensionLabel,x+260,y);});
-      ctx.font='18px Arial';ctx.fillStyle='#785c2b';ctx.fillText('AMBER: unresolved alignment. U-shaped stairs: two nominal 3′ flights, south turn, northward upper flight.',35,1388);ctx.fillText(plan.finalPlan?'Final PDF room sizes retained, including fractional inches. Doors, furniture and exterior stair/balcony details are provisional.':plan.id===7?'MODEL 7: Model 5 rooms retained; front balcony glazed. Pillars and glazing provisional; roof omitted.':plan.id===6?'MODEL 6: revised hall + front-right glass bay. Pillar grid and glazing are provisional; roof omitted for viewing.':'Windows, cupboards, TV units and furniture are proposals. Wall heights, door offsets and circulation are assumed.',35,1420);ctx.fillText('Concept only. Structural support, stair headroom, railings and ventilation require local professional verification.',35,1452);return out.toDataURL('image/png');
+      ctx.font='18px Arial';ctx.fillStyle='#785c2b';ctx.fillText('AMBER: unresolved alignment. U-shaped stairs: two nominal 3′ flights, south turn, northward upper flight.',35,1388);ctx.fillText(plan.id===11?'PLAN 1 GLASS: hall shortened; front-right bay enclosed. Revised dimensions and glass details are proposals.':plan.id===12?'PLAN 2 GLASS: existing sit-out enclosed; original hall and entrance retained. Glass and roof details are provisional.':'Final PDF room sizes retained. Drawing opening locations preserved; exact sizes, furniture and stair details are provisional.',35,1420);ctx.fillText('Concept only. Structural support, stair headroom, railings and ventilation require local professional verification.',35,1452);return out.toDataURL('image/png');
     }finally{renderer.setPixelRatio(oldRatio);renderer.setSize(oldSize.x,oldSize.y,false);camera.aspect=oldAspect;camera.updateProjectionMatrix();state.distance=oldDistance;render();}
   }
   window.floorPlanViewer={scene,camera,renderer,groups,state:{...state},plan,setModel,setView,selectRoom,captureImage,bounds};
