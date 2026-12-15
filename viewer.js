@@ -1,8 +1,8 @@
 (function(){
   'use strict';
   const $=id=>document.getElementById(id);
-  let plan=PLANS[1],selected='theatre',labels=[],floors=[];
-  const state={model:1,floor:'both',view:'perspective',theta:0.35,phi:0.65,distance:85,labels:true,cupboards:true,vents:true,furniture:true,full:false,autoFit:true};
+  let plan=PLANS[1],selected='theatre',labels=[],floors=[],facadeMeshes=[];
+  const state={model:1,floor:'both',elevation:'none',view:'perspective',theta:0.35,phi:0.65,distance:85,labels:true,cupboards:true,vents:true,furniture:true,full:false,autoFit:true};
   function showSource(show){$('source-panel').hidden=!show;$('source-view').setAttribute('aria-pressed',String(show));}
   $('source-view').onclick=()=>showSource($('source-panel').hidden);$('fallback-source').onclick=()=>showSource(true);
   let renderer;
@@ -14,7 +14,7 @@
   scene.add(new THREE.HemisphereLight(0xffffff,0x899aa5,2));
   const sun=new THREE.DirectionalLight(0xfff2d8,3);sun.position.set(-20,60,30);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-50,right:50,top:60,bottom:-50,near:1,far:150});sun.shadow.normalBias=0.035;scene.add(sun,sun.target);
   const fill=new THREE.DirectionalLight(0xc9dfff,1.3);fill.position.set(45,25,-20);scene.add(fill);
-  const groups={};for(const name of ['base','walls','cupboards','vents','furniture','stairs','rails','symbols','glass','ground']){groups[name]=new THREE.Group();scene.add(groups[name]);}
+  const groups={};for(const name of ['base','walls','cupboards','vents','furniture','stairs','rails','symbols','glass','ground','facade']){groups[name]=new THREE.Group();scene.add(groups[name]);}
   const materials=new Map();
   const glazingMaterial=new THREE.MeshPhysicalMaterial({color:0xb8dee3,transparent:true,opacity:0.22,roughness:0.12,metalness:0,side:THREE.DoubleSide,depthWrite:false});
   function mat(color){if(!materials.has(color))materials.set(color,new THREE.MeshStandardMaterial({color,roughness:0.75}));return materials.get(color);}
@@ -79,6 +79,16 @@
     box(groups.base,-2,-11.25,d-0.5,30,0.25,10,0xd4dbdd);
     sprite('N →',29,0,d/2,3);sprite('W · 3′ BALCONY',10,0,-4.8,9);sprite('3′ + 3′ RETURN STAIR',5,-5,d+8.8,11);
   }
+  function elevationSurface(face,z){
+    const specs={south:{x:0,z:plan.depth+0.42,w:plan.width,alongX:true},east:{x:plan.width+0.42,z:0,w:plan.depth,alongX:false},north:{x:0,z:-0.42,w:plan.width,alongX:true},west:{x:-0.42,z:0,w:plan.depth,alongX:false}};
+    const s=specs[face]||specs.south;
+    const m=box(groups.facade,s.x,GROUND.level+z.bottom,s.z,s.alongX?s.w:0.12,z.top-z.bottom,s.alongX?0.12:s.w,z.color);m.userData.zone=face;return m;
+  }
+  function buildElevationFacade(){
+    groups.facade.traverse(o=>{o.geometry?.dispose();});groups.facade.clear();facadeMeshes=[];
+    const id=state.elevation;if(!id||id==='none')return;
+    facadeMeshes=ELEVATIONS.buildFacade(id,(x,y,z,w,h,d,color)=>box(groups.facade,x,y,z,w,h,d,color),(face,z)=>elevationSurface(face,z));
+  }
   function buildGround(){
     const g=groups.ground;g.position.y=GROUND.level;
     box(g,-0.75,-0.5,-0.75,23,0.5,GROUND.depth+1.5,0xcac5ba);
@@ -99,7 +109,7 @@
     }
     for(const s of plan.privateSpaces||[])box(groups.base,s.x,0.05,s.z,s.width,0.025,s.depth,0xd1bca3);
     for(const u of plan.unresolved.filter(u=>u.depth>0)){box(groups.base,u.x,0.05,u.z,u.width,0.025,u.depth,0xd9b679);for(let z=u.z+0.3;z<u.z+u.depth;z+=0.7)line(groups.base,[[u.x,0.08,z],[u.x+u.width,0.08,z]],0xa78951);}
-    for(const a of plan.additions)cabinet(a);furnishings();windows();exterior();glassEnclosure();rebuildWalls();buildGround();
+    for(const a of plan.additions)cabinet(a);furnishings();windows();exterior();glassEnclosure();rebuildWalls();buildGround();buildElevationFacade();
     for(const o of plan.openings.filter(o=>o.kind==='door')){const w=plan.walls.find(w=>w.id===o.wallId),ax=w.axis==='x',x=w.x+(ax?o.offset:0),z=w.z+(ax?0:o.offset),points=[];for(let i=0;i<=20;i++){const a=i/20*Math.PI/2;points.push(ax?[x+o.width*Math.cos(a),0.09,z-o.width*Math.sin(a)]:[x-o.width*Math.sin(a),0.09,z+o.width*Math.cos(a)]);}line(groups.symbols,points,0x97795d);}
   }
   function selectRoom(id){selected=id;const r=displayRooms().find(r=>r.id===id);if(!r)return;$('room-name').textContent=r.name;$('room-dimensions').textContent=r.dimensionLabel;$('room-note').textContent=r.note||'Ground-floor room from the supplied image. Walls, openings and furnishings are a provisional reconstruction.';document.querySelectorAll('[data-room]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.room===id)));}
@@ -113,10 +123,10 @@
   }
   function positionCamera(){camera.position.set(target.x+state.distance*Math.sin(state.phi)*Math.sin(state.theta),target.y+state.distance*Math.cos(state.phi),target.z+state.distance*Math.sin(state.phi)*Math.cos(state.theta));camera.lookAt(target);camera.updateMatrixWorld();}
   function bounds(){return {min:[-2,-11.25,-5],max:[31,plan.height,plan.depth+10]};}
-  function fitCamera(){let lo=10,hi=300;const b=bounds();for(let i=0;i<24;i++){state.distance=(lo+hi)/2;positionCamera();let fit=true;for(const x of [b.min[0],b.max[0]])for(const y of [b.min[1],b.max[1]])for(const z of [b.min[2],b.max[2]]){const p=new THREE.Vector3(x,y,z).project(camera);if(Math.abs(p.x)>0.88||Math.abs(p.y)>0.84||p.z>1)fit=false;}if(fit)hi=state.distance;else lo=state.distance;}state.distance=hi;}
-  function render(){positionCamera();const upper=state.floor!=='ground';for(const name of ['base','walls','glass'])groups[name].visible=upper;groups.ground.visible=state.floor!=='upper';groups.cupboards.visible=upper&&state.cupboards;groups.vents.visible=upper&&state.vents;groups.furniture.visible=upper&&state.furniture;renderer.render(scene,camera);const w=$('stage').clientWidth,h=$('stage').clientHeight;for(const l of labels){const p=l.point.clone().project(camera);l.el.hidden=state.floor==='ground'||!state.labels||state.full||p.z>1;l.el.style.left=(p.x+1)*w/2+'px';l.el.style.top=(-p.y+1)*h/2+'px';}$('view-caption').querySelector('strong').textContent=plan.title+' · '+state.floor+' · '+(state.full?'Full walls':state.view==='top'?'Plan view':state.view==='stairs'?'Stairs & balconies':'Furnished cutaway');window.floorPlanViewer.state={...state};}
-  function setView(mode){showSource(false);state.view=mode;state.theta=mode==='top'?0:mode==='stairs'?0.85:0.35;state.phi=mode==='top'?0.001:mode==='stairs'?1.05:state.floor==='both'?1.02:0.65;state.autoFit=true;target.set(12,state.floor==='ground'?-8:state.floor==='both'?-3:mode==='stairs'?-3:0,plan.depth/2+2);if(mode==='top'){state.full=false;$('full-walls').checked=false;rebuildWalls();}fitCamera();render();}
-  function setModel(id){plan=PLANS[id];const errors=validatePlan(plan);if(errors.length)throw Error(errors.join('\n'));state.model=Number(id);state.floor='both';$('floor-select').value='both';$('model-select').value=String(id);window.floorPlanViewer.plan=plan;populate();build();selectRoom(state.floor==='ground'?'bedroom1':'theatre');setView('perspective');}
+  function fitCamera(){if(state.elevation!=='none'&&state.view==='perspective'){state.theta=0.02;state.phi=1.45;}let lo=10,hi=300;const b=bounds();for(let i=0;i<24;i++){state.distance=(lo+hi)/2;positionCamera();let fit=true;for(const x of [b.min[0],b.max[0]])for(const y of [b.min[1],b.max[1]])for(const z of [b.min[2],b.max[2]]){const p=new THREE.Vector3(x,y,z).project(camera);if(Math.abs(p.x)>0.88||Math.abs(p.y)>0.84||p.z>1)fit=false;}if(fit)hi=state.distance;else lo=state.distance;}state.distance=hi;}
+  function render(){positionCamera();const upper=state.floor!=='ground';groups.facade.visible=state.elevation!=='none';for(const name of ['base','walls','glass'])groups[name].visible=upper;groups.ground.visible=state.floor!=='upper';groups.cupboards.visible=upper&&state.cupboards;groups.vents.visible=upper&&state.vents;groups.furniture.visible=upper&&state.furniture;renderer.render(scene,camera);const w=$('stage').clientWidth,h=$('stage').clientHeight;for(const l of labels){const p=l.point.clone().project(camera);l.el.hidden=state.floor==='ground'||!state.labels||state.full||p.z>1;l.el.style.left=(p.x+1)*w/2+'px';l.el.style.top=(-p.y+1)*h/2+'px';}$('view-caption').querySelector('strong').textContent=plan.title+' · '+state.floor+' · '+(state.full?'Full walls':state.view==='top'?'Plan view':state.view==='stairs'?'Stairs & balconies':'Furnished cutaway');window.floorPlanViewer.state={...state};}
+  function setView(mode){showSource(false);state.view=mode;state.theta=mode==='top'?0:mode==='stairs'?0.85:state.elevation!=='none'?Math.PI/2:0.35;state.phi=mode==='top'?0.001:mode==='stairs'?1.05:state.floor==='both'?1.02:0.65;if(mode==='top')groups.facade.visible=false;state.autoFit=true;target.set(12,state.floor==='ground'?-8:state.floor==='both'?-3:mode==='stairs'?-3:0,plan.depth/2+2);if(mode==='top'){state.full=false;$('full-walls').checked=false;rebuildWalls();}fitCamera();render();}
+  function setModel(id){plan=PLANS[id];const errors=validatePlan(plan);if(errors.length)throw Error(errors.join('\n'));state.model=Number(id);state.floor='both';$('floor-select').value='both';$('model-select').value=String(id);window.floorPlanViewer.plan=plan;populate();build();selectRoom(state.floor==='ground'?'bedroom1':'theatre');setView('perspective');updateLegend();}
   function captureImage(){
     const oldSize=renderer.getSize(new THREE.Vector2()),oldAspect=camera.aspect,oldDistance=state.distance,oldRatio=renderer.getPixelRatio();
     const out=document.createElement('canvas');out.width=1600;out.height=1500;const ctx=out.getContext('2d');
@@ -129,6 +139,10 @@
   }
   window.floorPlanViewer={scene,camera,renderer,groups,state:{...state},plan,setModel,setView,selectRoom,captureImage,bounds};
   $('floor-select').onchange=e=>{state.floor=e.target.value;populate();selectRoom(state.floor==='ground'?'bedroom1':'theatre');setView('perspective');if(state.floor==='ground')$('schedule-title').textContent='Ground floor · common to all upper-floor options';};
+  function setElevation(id){state.elevation=id;$('elevation-select').value=id;buildElevationFacade();updateLegend();if(id!=='none'){state.view='perspective';state.floor='both';$('floor-select').value='both';state.theta=0.02;state.phi=1.45;state.autoFit=true;target.set(12,-4,plan.depth/2);}render();}
+  function updateLegend(){const list=$('legend-list');list.replaceChildren();if(state.elevation==='none'){$('legend-panel').hidden=true;return;}$('legend-panel').hidden=false;const d=ELEVATIONS.DESIGNS.find(x=>x.id===state.elevation);for(const s of d.swatches){const li=document.createElement('li'),sw=document.createElement('i'),tx=document.createElement('span');sw.className='swatch';sw.style.background='#'+s.color.toString(16).padStart(6,'0');tx.textContent=s.label;li.append(sw,tx);list.append(li);}}
+  window.floorPlanViewer.setElevation=setElevation;
+  $('elevation-select').onchange=e=>setElevation(e.target.value);
   $('model-select').onchange=e=>setModel(e.target.value);$('reset-view').onclick=()=>{state.full=false;$('full-walls').checked=false;rebuildWalls();setView('perspective');};$('top-view').onclick=()=>setView('top');$('stair-view').onclick=()=>setView('stairs');
   $('save-render').onclick=()=>{const a=document.createElement('a');a.download='nzb-model'+state.model+'-'+state.view+'.png';a.href=captureImage();a.click();};
   function zoom(factor){state.autoFit=false;state.distance=Math.max(15,Math.min(300,state.distance*factor));render();}
